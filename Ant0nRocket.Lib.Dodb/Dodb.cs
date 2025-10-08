@@ -12,11 +12,13 @@ using Ant0nRocket.Lib.Dodb.Serialization;
 using Ant0nRocket.Lib.Extensions;
 using Ant0nRocket.Lib.IO;
 using Ant0nRocket.Lib.Logging;
+using Ant0nRocket.Lib.Patterns;
 using Ant0nRocket.Lib.Reflection;
 
 using Microsoft.EntityFrameworkCore;
 
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Ant0nRocket.Lib.Dodb
@@ -233,7 +235,7 @@ namespace Ant0nRocket.Lib.Dodb
                 {
                     dbContext.SaveChanges();
                     transaction?.Commit();
-                    Logger.LogInformation($"DTO '{dto.Id}' applied to database");
+                    //Logger.LogInformation($"DTO '{dto.Id}' applied to database");
 
                     // dangerous operation, could lead to exception, so do in another thread
                     _ = Task.Run(() =>
@@ -442,28 +444,61 @@ namespace Ant0nRocket.Lib.Dodb
             return; // чтобы дальнейший код не исполнялся
 
             */
-            using var dbContext = GetDbContext();
+            //using var dbContext = GetDbContext();
+
+            _currentIterationSyncFolderFilesPaths.Clear();
+            _currentIterationSyncFolderFilesPaths = [.. Directory.GetFiles(syncDocumentsDirectoryPath, "*.json", SearchOption.AllDirectories)];
 
             var workDate = DateTime.UtcNow.StartOfTheDay().AddDays(syncDepthDays * -1);
+
+            if (_docCache.IsEmpty)
+                // the only app in the Universe has first document at 2022-11-06, so there is
+                // no sence to set workDate earlier
+                workDate = new DateTime(2022, 11, 05, 0, 0, 0, DateTimeKind.Utc);
+
             var currentDate = DateTime.UtcNow;
 
             while (workDate < currentDate)
             {
-                var exportedDocsCount = ExportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
-                var importedDocsCount = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
+                var addDaysCount = 1;
+                var workDateIterationNum = 1;
 
-                if (exportedDocsCount > 0 || importedDocsCount > 0)
+                Logger.LogInformation($"Sync iteration for work date: {workDate}");
+
+                var exportedDocsCount = ExportDocsForDate(syncDocumentsDirectoryPath, workDate, cancellationToken);
+                Logger.LogInformation($"Exported documents count: {exportedDocsCount}");
+
+                var (importedDocsCount, notFoundDocsCount, errorsCount) = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, cancellationToken);
+
+                if (errorsCount > 0)
                 {
-                    Logger.LogTrace($"Sync done for '{workDate}': {exportedDocsCount} docs exported, {importedDocsCount} docs imported");
+                    Logger.LogError($"Sync iteration for date '{workDate}' has {errorsCount} errors. Sync stopped.");
+                    break;
                 }
+
+                Logger.LogInformation($"Imported documents count: {importedDocsCount}");
+                Logger.LogInformation($"Not found documents count: {notFoundDocsCount}");
+
+                //if (notFoundDocsCount > 0 && workDateIterationNum < 5) // i think there is now reason to do more then 5 iterations?
+                //{
+                //    Logger.LogWarning($"Not found documents count: {notFoundDocsCount}. Let's try a few times for current working date...");
+                //    addDaysCount = 0;
+                //    workDateIterationNum++;
+                //}
+                //else
+                //{
+                //    Logger.LogWarning($"Sync iteration for date '{workDate}' has {notFoundDocsCount} not found docs, but searching in current date bring no result. Hope they will be found next time :)");
+                //    addDaysCount = 1;
+                //    workDateIterationNum = 0;
+                //}
 
                 workDate = workDate.AddDays(1);
             }
         }
 
-        
 
-        private static int ExportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, DodbContextBase dbContext, CancellationToken? cancellationToken = default)
+
+        private static int ExportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, CancellationToken? cancellationToken = default)
         {
             var exportedDocsCount = 0;
             var d1 = workDate.StartOfTheDay(dateTimeKind: DateTimeKind.Utc);
@@ -477,6 +512,9 @@ namespace Ant0nRocket.Lib.Dodb
             FileSystemUtils.TouchDirectory(workDirPath);
 
             var filesInWorkDir = Directory.GetFiles(workDirPath).ToImmutableHashSet();
+
+            using var dbContext = GetDbContext();
+
             foreach (var docInfo in docInfos)
             {
                 /*
@@ -509,97 +547,112 @@ namespace Ant0nRocket.Lib.Dodb
             return exportedDocsCount;
         }
 
-        private static int ImportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, DodbContextBase dbContext, CancellationToken? cancellationToken = default)
+        private static (int importedDocsCount, int notFoundDocsCount, int errorsCount) ImportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, CancellationToken? cancellationToken = default)
         {
             const string FILENAME_PATTERN = @"(?<Tickes>\d{18,})_(?<Type>[A-Za-z]+)_" +
                 @"(?<DocumentId>[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})";
 
             var importedDocsCount = 0;
+            var notFoundDocsCount = 0;
             var errorsCount = 0;
 
             var workDirPath = Path.Combine(syncDocumentsDirectoryPath, workDate.ToString("yyyyMMdd"));
 
-            if (!Directory.Exists(workDirPath)) return 0;
-
-            var filePaths = Directory.GetFiles(workDirPath);
-            foreach (var filePath in filePaths)
+            if (Directory.Exists(workDirPath))
             {
-                var match = Regex.Match(filePath, FILENAME_PATTERN);
-                if (!match.Success)
+                var filesPaths = Directory.GetFiles(workDirPath);
+                foreach (var filePath in filesPaths)
                 {
-                    Logger.LogWarning($"File '{filePath}' doesn't match naming convention!");
-                    continue;
-                }
-
-                //var dateCreated = new DateTime(long.Parse(match.Groups["Tickes"].Value), DateTimeKind.Utc);
-                //var payloadType = match.Groups["Type"].Value;
-                var docId = Guid.Parse(match.Groups["DocumentId"].Value);
-                if (_docCache.ContainsDoc(docId)) continue;
-
-                var document = FileSystemUtils.TryReadFromFile<Document>(filePath, false);
-                if (document == default)
-                {
-                    Logger.LogWarning($"File '{filePath}' could not be deserialized");
-                    continue;
-                }
-
-                var payloadType = ReflectionUtils.FindType(document.PayloadTypeName!);
-
-                if (payloadType == null)
-                {
-                    Logger.LogError($"Type '{document.PayloadTypeName}' from '{document.Id}' doesn't exists in current app domain");
-                    continue;
-                }
-
-                var dto = new DtoOf<object>
-                {
-                    Id = document.Id,
-                    UserId = document.UserId,
-                    RequiredDocumentId = document.RequiredDocumentId,
-                    Description = document.Description,
-                    DateCreatedUtc = document.DateCreatedUtc,
-                    Payload = Ant0nRocketLibConfig.GetJsonSerializer().Deserialize(
-                        contents: document.PayloadJson!,
-                        type: payloadType!,
-                        throwExceptions: true),
-                };
-
-                var pushResult = PushDto(dto);
-
-                if (pushResult is GrDtoPushSuccess)
-                {
-                    importedDocsCount++;
-                    Logger.LogInformation($"Document '{dto.Id}' have been imported from '{filePath}'");
-                }
-                else if (pushResult is GrDtoPushFailed f)
-                {
-                    if (f.Reason == GrPushFailReason.RequiredDocumentNotExists)
+                    var match = Regex.Match(filePath, FILENAME_PATTERN);
+                    if (!match.Success)
                     {
+                        var errorMessage = $"File '{filePath}' doesn't match naming convention!";
+                        Logger.LogWarning(errorMessage);
+                        continue;
+                    }
+
+                    var docId = Guid.Parse(match.Groups["DocumentId"].Value);
+                    if (_docCache.ContainsDoc(docId))
+                    {
+                        //Logger.LogInformation($"Doc {docId} already in database!");
+                        continue;
+                    }
+
+                    var document = FileSystemUtils.TryReadFromFile<Document>(filePath, false);
+                    if (document == default)
+                    {
+                        var errorMessage = $"File '{filePath}' could not be deserialized";
+                        Logger.LogWarning(errorMessage);
                         errorsCount++;
-                        Logger.LogWarning($"Unable to import doc from file '{filePath}': required doc is missing");
+                        continue;
                     }
-                    else
+
+                    var payloadType = ReflectionUtils.FindType(document.PayloadTypeName!);
+
+                    if (payloadType == null)
                     {
-                        Logger.LogError($"Unable to import document from file '{filePath}': {f.Messages.AsJson()}");
+                        var errorMessage = $"Type '{document.PayloadTypeName}' from '{document.Id}' doesn't exists in current app domain";
+                        Logger.LogError(errorMessage);
+                        errorsCount++;
+                        continue;
+                    }
+
+                    var dto = new DtoOf<object>
+                    {
+                        Id = document.Id,
+                        UserId = document.UserId,
+                        RequiredDocumentId = document.RequiredDocumentId,
+                        Description = document.Description,
+                        DateCreatedUtc = document.DateCreatedUtc,
+                        Payload = Ant0nRocketLibConfig.GetJsonSerializer().Deserialize(
+                            contents: document.PayloadJson!,
+                            type: payloadType!,
+                            throwExceptions: true),
+                    };
+
+                    var pushResult = PushDto(dto);
+
+                    if (pushResult is GrDtoPushFailed f)
+                    {
+                        if (f.Reason == GrPushFailReason.RequiredDocumentNotExists)
+                        {
+                            Logger.LogWarning($"Document '{docId}' requires '{f!.Dto!.RequiredDocumentId}'");
+                            notFoundDocsCount++;
+                        }
+                        else
+                        {
+                            errorsCount++;
+                        }
+                    }
+                    else // PushDto success
+                    {
+                        Logger.LogInformation($"Doc '{dto.Id}' loaded to database from file: '{filePath}'");
+                        _docCache.AddToCache(docId, dto.DateCreatedUtc);
+                        importedDocsCount++;                        
                     }
                 }
-                else
-                {
-                    Logger.LogFatal($"UNKNOWN PUSH RESULT '{pushResult.GetType().Name}");
-                }
             }
 
-            if (errorsCount > 0)
-            {
-                var newErrorsCount = 0;
-                for (var i = 0; i < 3; i++)
-                {
-                    newErrorsCount = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
-                    Logger.LogWarning($"There were missing required documents. Start over again.");
-                }
-            }
+            return (importedDocsCount, notFoundDocsCount, errorsCount);
+        }
 
-            return importedDocsCount;
+        private static List<string> _currentIterationSyncFolderFilesPaths = [];
+
+        /// <summary>
+        /// Function will search a directory with the <paramref name="requiredDocumentId"/>.
+        /// If directory found - a date will be return so you could launch sync from the dates folder.
+        /// If no documents found - failure returned.
+        /// </summary>
+        private static Result<string> SearchDocumentInSyncFolder(string syncDocumentsDirectoryPath, Guid? requiredDocumentId)
+        {
+            if (_currentIterationSyncFolderFilesPaths.Count == 0)
+                return Result<string>.Failure("No documents in sync folder");
+
+            foreach (var item in _currentIterationSyncFolderFilesPaths)
+                if (item.Contains($"{requiredDocumentId}", StringComparison.InvariantCultureIgnoreCase))
+                    return Result<string>.Success(item);
+
+            return Result<string>.Failure($"Document with ID '{requiredDocumentId}' not found in sync folder");
         }
 
 
@@ -751,7 +804,8 @@ namespace Ant0nRocket.Lib.Dodb
                     syncDocumentsDirectoryPath,
                     document.DateCreatedUtc.ToString("yyyyMMdd"));
 
-                if (!FileSystemUtils.TouchDirectory(syncDocumentsDirectoryWithSubFolderPath))
+                var tdr = FileSystemUtils.TouchDirectory(syncDocumentsDirectoryWithSubFolderPath);
+                if (tdr.IsFailure)
                 {
                     Logger.LogError($"Can't create directory '{syncDocumentsDirectoryWithSubFolderPath}'. Sync operation stopped");
                     return;
@@ -782,7 +836,7 @@ namespace Ant0nRocket.Lib.Dodb
                     continue;
                 }
 
-                var payloadType = ReflectionUtils.FindTypeAccrossAppDomain(document.PayloadTypeName!);
+                var payloadType = ReflectionUtils.FindType(document.PayloadTypeName!);
                 if (payloadType == null)
                 {
                     Logger.LogError($"Type '{document.PayloadTypeName}' from '{document.Id}' doesn't exists in current app domain");
