@@ -18,6 +18,10 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\Ant0nRocket.Lib\Ant0nRocket.Lib\Ant0nRocket.Lib.csproj" />
+  </ItemGroup>
+
   <Target Name="PostPackNugetDeploy" AfterTargets="Pack">
     <Exec Command="nuget.exe add &quot;$(ProjectDir)$(OutputPath)../$(PackageId).$(PackageVersion).nupkg&quot; -source ../../.nuget_local_repo" />
   </Target>

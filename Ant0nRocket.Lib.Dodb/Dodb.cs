@@ -751,7 +751,7 @@ namespace Ant0nRocket.Lib.Dodb
                     syncDocumentsDirectoryPath,
                     document.DateCreatedUtc.ToString("yyyyMMdd"));
 
-                if (!FileSystemUtils.TouchDirectory(syncDocumentsDirectoryWithSubFolderPath))
+                if (!FileSystemUtils.TouchDirectory(syncDocumentsDirectoryWithSubFolderPath).IsSuccess)
                 {
                     Logger.LogError($"Can't create directory '{syncDocumentsDirectoryWithSubFolderPath}'. Sync operation stopped");
                     return;
@@ -782,7 +782,7 @@ namespace Ant0nRocket.Lib.Dodb
                     continue;
                 }
 
-                var payloadType = ReflectionUtils.FindTypeAccrossAppDomain(document.PayloadTypeName!);
+                var payloadType = ReflectionUtils.FindType(document.PayloadTypeName!);
                 if (payloadType == null)
                 {
                     Logger.LogError($"Type '{document.PayloadTypeName}' from '{document.Id}' doesn't exists in current app domain");
