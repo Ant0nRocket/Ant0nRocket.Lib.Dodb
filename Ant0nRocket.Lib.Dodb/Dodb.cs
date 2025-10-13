@@ -147,8 +147,8 @@ namespace Ant0nRocket.Lib.Dodb
                 TryHandleDtoPayloadExternally(dtoPayload, dbContext) ??
                 new GrDtoPushFailed { Reason = GrPushFailReason.PayloadHandlerNotFound, Dto = dto };
 
-            if (dtoHandleResponse is GrDtoPushSuccess success && success.SkipDocumentCreation)
-                return dtoHandleResponse; // prevent creating a document, because of flag SkipDocumentCreation
+            //if (dtoHandleResponse is GrDtoPushSuccess success && success.SkipDocumentCreation)
+            //    return dtoHandleResponse; // prevent creating a document, because of flag SkipDocumentCreation
 
             var document = new Document
             {
@@ -403,54 +403,54 @@ namespace Ant0nRocket.Lib.Dodb
 
         private static void PerformSyncDocumentsIteration(string syncDocumentsDirectoryPath, int syncDepthDays, CancellationToken? cancellationToken = default)
         {
-            /*
-            var exportFromDate = Stage1_ScanSyncDocumentsDirectoryMinExportDate(syncDocumentsDirectoryPath);
-            Logger.LogInformation($"Operational period begin is {exportFromDate}");
-            if (CheckIsCancellationRequested(cancellationToken, nameof(Stage1_ScanSyncDocumentsDirectoryMinExportDate)))
-                return;
 
-            var knownDocumentIds = Stage2_GetKnownDocumentIds(exportFromDate);
-            Logger.LogInformation($"Database has {knownDocumentIds.Count} documents for specified period");
-            if (CheckIsCancellationRequested(cancellationToken, nameof(Stage2_GetKnownDocumentIds)))
-                return;
+            //var exportFromDate = Stage1_ScanSyncDocumentsDirectoryMinExportDate(syncDocumentsDirectoryPath);
+            //Logger.LogInformation($"Operational period begin is {exportFromDate}");
+            //if (CheckIsCancellationRequested(cancellationToken, nameof(Stage1_ScanSyncDocumentsDirectoryMinExportDate)))
+            //    return;
 
-            var exportedDocumentsIdAndPathDict = Stage3_GetExportedDocumentsIdAndPathDict(syncDocumentsDirectoryPath);
-            Logger.LogInformation($"Already exported documents count is {exportedDocumentsIdAndPathDict.Count}");
-            if (CheckIsCancellationRequested(cancellationToken, nameof(Stage3_GetExportedDocumentsIdAndPathDict)))
-                return;
+            //var knownDocumentIds = Stage2_GetKnownDocumentIds(exportFromDate);
+            //Logger.LogInformation($"Database has {knownDocumentIds.Count} documents for specified period");
+            //if (CheckIsCancellationRequested(cancellationToken, nameof(Stage2_GetKnownDocumentIds)))
+            //    return;
 
-            var documentIdsToExportList = Stage4_GetDocumentIdsToExportList(knownDocumentIds, exportedDocumentsIdAndPathDict);
-            Logger.LogInformation($"Documents to export count is {documentIdsToExportList.Count()}");
-            if (CheckIsCancellationRequested(cancellationToken, nameof(Stage4_GetDocumentIdsToExportList)))
-                return;
+            //var exportedDocumentsIdAndPathDict = Stage3_GetExportedDocumentsIdAndPathDict(syncDocumentsDirectoryPath);
+            //Logger.LogInformation($"Already exported documents count is {exportedDocumentsIdAndPathDict.Count}");
+            //if (CheckIsCancellationRequested(cancellationToken, nameof(Stage3_GetExportedDocumentsIdAndPathDict)))
+            //    return;
 
-            var documentIdAndPathToImportDict = Stage5_GetDocumentIdAndPathToImportDict(
-                knownDocumentIds,
-                exportedDocumentsIdAndPathDict);
-            Logger.LogInformation($"Documents to import count is {documentIdAndPathToImportDict.Count}");
-            if (CheckIsCancellationRequested(cancellationToken, nameof(Stage5_GetDocumentIdAndPathToImportDict)))
-                return;
+            //var documentIdsToExportList = Stage4_GetDocumentIdsToExportList(knownDocumentIds, exportedDocumentsIdAndPathDict);
+            //Logger.LogInformation($"Documents to export count is {documentIdsToExportList.Count()}");
+            //if (CheckIsCancellationRequested(cancellationToken, nameof(Stage4_GetDocumentIdsToExportList)))
+            //    return;
 
-            Logger.LogInformation("Documents export began...");
-            Stage6_ExportDocuments(documentIdsToExportList, syncDocumentsDirectoryPath, cancellationToken);
-            Logger.LogInformation("Documents export finished.");
+            //var documentIdAndPathToImportDict = Stage5_GetDocumentIdAndPathToImportDict(
+            //    knownDocumentIds,
+            //    exportedDocumentsIdAndPathDict);
+            //Logger.LogInformation($"Documents to import count is {documentIdAndPathToImportDict.Count}");
+            //if (CheckIsCancellationRequested(cancellationToken, nameof(Stage5_GetDocumentIdAndPathToImportDict)))
+            //    return;
 
-            Logger.LogInformation("Documents import began...");
-            Stage7_ImportDocuments(documentIdAndPathToImportDict, cancellationToken);
-            Logger.LogInformation("Documents import finished.");
+            //Logger.LogInformation("Documents export began...");
+            //Stage6_ExportDocuments(documentIdsToExportList, syncDocumentsDirectoryPath, cancellationToken);
+            //Logger.LogInformation("Documents export finished.");
 
-            return; // чтобы дальнейший код не исполнялся
+            //Logger.LogInformation("Documents import began...");
+            //Stage7_ImportDocuments(documentIdAndPathToImportDict, cancellationToken);
+            //Logger.LogInformation("Documents import finished.");
 
-            */
-            using var dbContext = GetDbContext();
+            //return; // чтобы дальнейший код не исполнялся
+
+
+            //using var dbContext = GetDbContext();
 
             var workDate = DateTime.UtcNow.StartOfTheDay().AddDays(syncDepthDays * -1);
             var currentDate = DateTime.UtcNow;
 
-            while (workDate < currentDate)
+            while (workDate <= currentDate)
             {
-                var exportedDocsCount = ExportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
-                var importedDocsCount = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
+                var exportedDocsCount = ExportDocsForDate(syncDocumentsDirectoryPath, workDate, cancellationToken);
+                var importedDocsCount = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, cancellationToken);
 
                 if (exportedDocsCount > 0 || importedDocsCount > 0)
                 {
@@ -463,7 +463,7 @@ namespace Ant0nRocket.Lib.Dodb
 
         
 
-        private static int ExportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, DodbContextBase dbContext, CancellationToken? cancellationToken = default)
+        private static int ExportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, CancellationToken? cancellationToken = default)
         {
             var exportedDocsCount = 0;
             var d1 = workDate.StartOfTheDay(dateTimeKind: DateTimeKind.Utc);
@@ -477,6 +477,7 @@ namespace Ant0nRocket.Lib.Dodb
             FileSystemUtils.TouchDirectory(workDirPath);
 
             var filesInWorkDir = Directory.GetFiles(workDirPath).ToImmutableHashSet();
+            using var dbContext = GetDbContext();
             foreach (var docInfo in docInfos)
             {
                 /*
@@ -509,7 +510,7 @@ namespace Ant0nRocket.Lib.Dodb
             return exportedDocsCount;
         }
 
-        private static int ImportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, DodbContextBase dbContext, CancellationToken? cancellationToken = default)
+        private static int ImportDocsForDate(string syncDocumentsDirectoryPath, DateTime workDate, CancellationToken? cancellationToken = default)
         {
             const string FILENAME_PATTERN = @"(?<Tickes>\d{18,})_(?<Type>[A-Za-z]+)_" +
                 @"(?<DocumentId>[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})";
@@ -566,9 +567,15 @@ namespace Ant0nRocket.Lib.Dodb
 
                 var pushResult = PushDto(dto);
 
+                if (filePath == "C:\\Sources\\EkChuaj\\EkChuaj.Gui.Wpf\\bin\\Debug\\net8.0-windows10.0.19041.0\\Sync\\20251013\\638959479271979333_PldCrUpdateItem_4fd338d7-51e0-4175-b15b-97d9fc5c8c80.json")
+                {
+                    var a = filePath + "a";
+                }
+
                 if (pushResult is GrDtoPushSuccess)
                 {
                     importedDocsCount++;
+                    _docCache.AddToCache(docId, dto.DateCreatedUtc);
                     Logger.LogInformation($"Document '{dto.Id}' have been imported from '{filePath}'");
                 }
                 else if (pushResult is GrDtoPushFailed f)
@@ -576,7 +583,7 @@ namespace Ant0nRocket.Lib.Dodb
                     if (f.Reason == GrPushFailReason.RequiredDocumentNotExists)
                     {
                         errorsCount++;
-                        Logger.LogWarning($"Unable to import doc from file '{filePath}': required doc is missing");
+                        Logger.LogWarning($"Unable to import doc from file '{filePath}': required doc '{dto.RequiredDocumentId}' is missing");
                     }
                     else
                     {
@@ -589,15 +596,15 @@ namespace Ant0nRocket.Lib.Dodb
                 }
             }
 
-            if (errorsCount > 0)
-            {
-                var newErrorsCount = 0;
-                for (var i = 0; i < 3; i++)
-                {
-                    newErrorsCount = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
-                    Logger.LogWarning($"There were missing required documents. Start over again.");
-                }
-            }
+            //if (errorsCount > 0)
+            //{
+            //    var newErrorsCount = 0;
+            //    for (var i = 0; i < 3; i++)
+            //    {
+            //        newErrorsCount = ImportDocsForDate(syncDocumentsDirectoryPath, workDate, dbContext, cancellationToken);
+            //        Logger.LogWarning($"There were missing required documents. Start over again.");
+            //    }
+            //}
 
             return importedDocsCount;
         }

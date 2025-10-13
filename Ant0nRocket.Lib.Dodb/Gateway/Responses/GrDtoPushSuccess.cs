@@ -16,13 +16,13 @@ namespace Ant0nRocket.Lib.Dodb.Gateway.Responses
         /// </summary>
         public DtoBase? Dto { get; }
 
-        /// <summary>
-        /// Allows user to control wether create a document in database or not.<br />
-        /// Say, you update some item but there were not actual data changed: there is no
-        /// need to create a document in that case.
-        /// </summary>
-        [JsonIgnore]
-        public bool SkipDocumentCreation { get; set; } = false;
+        ///// <summary>
+        ///// Allows user to control wether create a document in database or not.<br />
+        ///// Say, you update some item but there were not actual data changed: there is no
+        ///// need to create a document in that case.
+        ///// </summary>
+        //[JsonIgnore]
+        //public bool SkipDocumentCreation { get; set; } = false;
 
         /// <summary>
         /// Constructor.
