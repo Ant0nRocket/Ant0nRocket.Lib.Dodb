@@ -378,7 +378,8 @@ namespace Ant0nRocket.Lib.Dodb
 
         private static void PopulateDocsCache()
         {
-            if (!_docCache.IsEmpty) return;
+            //if (!_docCache.IsEmpty) return;
+            _docCache.Reset();
             using var dbContext = GetDbContext();
             var docs = dbContext.Documents.AsNoTracking().Select(d => new { d.Id, d.DateCreatedUtc });
             foreach (var doc in docs)

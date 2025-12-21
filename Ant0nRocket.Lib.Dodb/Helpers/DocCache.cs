@@ -53,5 +53,14 @@ namespace Ant0nRocket.Lib.Dodb.Helpers
         /// Is cache empty or not?
         /// </summary>
         public bool IsEmpty => docsIdCache.Count == 0;
+
+        /// <summary>
+        /// Reset cache state
+        /// </summary>
+        public void Reset()
+        {
+            docsDateCache.Clear();
+            docsIdCache.Clear();
+        }
     }
 }
