@@ -111,7 +111,7 @@ namespace Ant0nRocket.Lib.Dodb
             if (_isInitialized)
                 return;
 
-            Ant0nRocketLibConfig.RegisterJsonSerializer(new NewtonsoftJsonSerializer());
+            //Ant0nRocketLibConfig.RegisterJsonSerializer(new NewtonsoftJsonSerializer());
 
             _getDbContextHandler = getDbContextHandler ?? throw new NullReferenceException(nameof(getDbContextHandler));
             _dtoPayloadHandler = dtoPayloadHandler ?? throw new NullReferenceException(nameof(dtoPayloadHandler));
@@ -537,6 +537,7 @@ namespace Ant0nRocket.Lib.Dodb
                 var docId = Guid.Parse(match.Groups["DocumentId"].Value);
                 if (_docCache.ContainsDoc(docId)) continue;
 
+                var document = FileSystemUtils.ReadFileFromDataOrNew(filePath);
                 var document = FileSystemUtils.TryReadFromFile<Document>(filePath, false);
                 if (document == default)
                 {
