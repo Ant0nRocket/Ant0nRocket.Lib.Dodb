@@ -8,15 +8,15 @@ using Ant0nRocket.Lib.Dodb.Gateway.Helpers;
 using Ant0nRocket.Lib.Dodb.Gateway.Responses;
 using Ant0nRocket.Lib.Dodb.Helpers;
 using Ant0nRocket.Lib.Dodb.Models;
-using Ant0nRocket.Lib.Dodb.Serialization;
 using Ant0nRocket.Lib.Extensions;
 using Ant0nRocket.Lib.IO;
 using Ant0nRocket.Lib.Logging;
 using Ant0nRocket.Lib.Reflection;
-
+using Ant0nRocket.Lib.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 using System.Collections.Immutable;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Ant0nRocket.Lib.Dodb
@@ -537,17 +537,18 @@ namespace Ant0nRocket.Lib.Dodb
                 var docId = Guid.Parse(match.Groups["DocumentId"].Value);
                 if (_docCache.ContainsDoc(docId)) continue;
 
-                var document = FileSystemUtils.ReadFileFromDataOrNew(filePath);
-                var document = FileSystemUtils.TryReadFromFile<Document>(filePath, false);
-                if (document == default)
+                var loadDocResult = FileSystemUtils.LoadFromJsonFile<Document>(filePath);
+                if (loadDocResult.IsFailure)
                 {
                     Logger.LogWarning($"File '{filePath}' could not be deserialized");
                     continue;
                 }
 
-                var payloadType = ReflectionUtils.FindType(document.PayloadTypeName!);
+                var document = loadDocResult.Value;
 
-                if (payloadType == null)
+                var findTypeResult = ReflectionUtils.FindType(document.PayloadTypeName!);
+
+                if (findTypeResult.IsFailure)
                 {
                     Logger.LogError($"Type '{document.PayloadTypeName}' from '{document.Id}' doesn't exists in current app domain");
                     continue;
@@ -560,18 +561,10 @@ namespace Ant0nRocket.Lib.Dodb
                     RequiredDocumentId = document.RequiredDocumentId,
                     Description = document.Description,
                     DateCreatedUtc = document.DateCreatedUtc,
-                    Payload = Ant0nRocketLibConfig.GetJsonSerializer().Deserialize(
-                        contents: document.PayloadJson!,
-                        type: payloadType!,
-                        throwExceptions: true),
+                    Payload = JsonSerializer.Deserialize(json: document.PayloadJson!, findTypeResult.Value)!,
                 };
 
                 var pushResult = PushDto(dto);
-
-                if (filePath == "C:\\Sources\\EkChuaj\\EkChuaj.Gui.Wpf\\bin\\Debug\\net8.0-windows10.0.19041.0\\Sync\\20251013\\638959479271979333_PldCrUpdateItem_4fd338d7-51e0-4175-b15b-97d9fc5c8c80.json")
-                {
-                    var a = filePath + "a";
-                }
 
                 if (pushResult is GrDtoPushSuccess)
                 {
@@ -783,19 +776,29 @@ namespace Ant0nRocket.Lib.Dodb
                 if (CheckIsCancellationRequested(cancellationToken, nameof(Stage7_ImportDocuments)))
                     return;
 
-                var document = FileSystemUtils.TryReadFromFile<Document>(kvp.Value);
-                if (document!.Id != kvp.Key)
+                var loadDocumentResult = FileSystemUtils.LoadFromJsonFile<Document>(kvp.Value);
+                if (loadDocumentResult.IsFailure)
+                {
+                    Logger.LogError($"Error while loading document '{kvp.Value}'");
+                    continue;
+                }
+
+                var document = loadDocumentResult.Value;
+
+                if (document.Id != kvp.Key)
                 {
                     Logger.LogWarning($"Id mismatch during deserialization of file '{kvp.Value}'. Skipped");
                     continue;
                 }
 
-                var payloadType = ReflectionUtils.FindType(document.PayloadTypeName!);
-                if (payloadType == null)
+                var payloadTypeR = ReflectionUtils.FindType(document.PayloadTypeName!);
+                if (payloadTypeR.IsFailure)
                 {
                     Logger.LogError($"Type '{document.PayloadTypeName}' from '{document.Id}' doesn't exists in current app domain");
                     continue;
                 }
+
+                var payloadType = payloadTypeR.Value;
 
                 var dto = new DtoOf<object>
                 {
@@ -804,10 +807,9 @@ namespace Ant0nRocket.Lib.Dodb
                     RequiredDocumentId = document.RequiredDocumentId,
                     Description = document.Description,
                     DateCreatedUtc = document.DateCreatedUtc,
-                    Payload = Ant0nRocketLibConfig.GetJsonSerializer().Deserialize(
-                        contents: document.PayloadJson!,
-                        type: payloadType!,
-                        throwExceptions: true),
+                    Payload = JsonSerializer.Deserialize(
+                        json: document.PayloadJson!,
+                        payloadType)!,
                 };
 
                 var pushResult = PushDto(dto); // we are in our thread, mutex locked, so it's ok

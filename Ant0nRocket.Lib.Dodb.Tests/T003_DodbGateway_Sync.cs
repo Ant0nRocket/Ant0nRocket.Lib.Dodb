@@ -15,7 +15,7 @@ namespace Ant0nRocket.Lib.Dodb.Tests
         [Test]
         public async Task T008_CleanupSyncDirectoryAndSyncAgain()
         {
-            var syncDirectory = Path.Combine(FileSystemUtils.GetDefaultAppDataFolderPath(), "Sync");
+            var syncDirectory = Path.Combine(FileSystemUtils.GetAppDataDirectoryName(), "Sync");
             FileSystemUtils.ScanDirectoryRecursively(syncDirectory, f => File.Delete(f)); // clean up
             await Dodb.SyncDocumentsAsync(syncDirectory); // should create 2 files
 
@@ -28,7 +28,7 @@ namespace Ant0nRocket.Lib.Dodb.Tests
         public async Task T009_CheckSyncPopulateDatabase()
         {
             // Make sure we have 4 files from prev. test
-            var syncDirectory = Path.Combine(FileSystemUtils.GetDefaultAppDataFolderPath(), "Sync");
+            var syncDirectory = Path.Combine(FileSystemUtils.GetAppDataDirectoryName(), "Sync");
             var filesList = new List<string>();
             FileSystemUtils.ScanDirectoryRecursively(syncDirectory, f => filesList.Add(f));
             Assert.That(filesList.Count == 2);

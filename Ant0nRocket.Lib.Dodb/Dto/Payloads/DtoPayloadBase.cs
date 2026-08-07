@@ -1,6 +1,5 @@
 ﻿using Ant0nRocket.Lib.Dodb.Dto.Payloads.Abstractions;
-
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Ant0nRocket.Lib.Dodb.Dto.Payloads
 {

@@ -2,8 +2,6 @@
 using Ant0nRocket.Lib.Dodb.Dto.Payloads.Abstractions;
 using Ant0nRocket.Lib.Dodb.Gateway.Abstractions;
 
-using Newtonsoft.Json;
-
 namespace Ant0nRocket.Lib.Dodb.Gateway.Responses
 {
     /// <summary>

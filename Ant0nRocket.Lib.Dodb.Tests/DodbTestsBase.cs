@@ -1,6 +1,7 @@
 ﻿using System;
 
 using Ant0nRocket.Lib.Dodb.Dto;
+using Ant0nRocket.Lib.Helpers;
 using Ant0nRocket.Lib.IO;
 using Ant0nRocket.Lib.Logging;
 
@@ -32,8 +33,7 @@ namespace Ant0nRocket.Lib.Dodb.Tests
             Logger.Log($"{nameof(BasicLogWritter.LogFileNamePrefix)} set to {BasicLogWritter.LogFileNamePrefix}");
 
 
-            Ant0nRocketLibConfig.IsPortableMode = true;
-            Logger.Log($"{nameof(Ant0nRocketLibConfig.IsPortableMode)} set to {Ant0nRocketLibConfig.IsPortableMode}");
+            EnvironmentHelper.ForcePortableMode = true;
 
             _isInitialized = true;
             Logger.Log("Tests initialization finished");

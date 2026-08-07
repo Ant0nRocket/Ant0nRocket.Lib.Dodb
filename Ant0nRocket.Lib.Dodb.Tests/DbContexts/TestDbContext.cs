@@ -4,6 +4,7 @@ using Ant0nRocket.Lib.IO;
 using Ant0nRocket.Lib.Logging;
 
 using Microsoft.EntityFrameworkCore;
+using System.IO;
 
 namespace Ant0nRocket.Lib.Dodb.Tests.Contexts
 {
@@ -27,9 +28,9 @@ namespace Ant0nRocket.Lib.Dodb.Tests.Contexts
         {
             base.OnConfiguring(optionsBuilder);
 
-            var fileName = FileSystemUtils
-                .GetDefaultAppDataFolderPathFor("TestDb.sqlite", subDirectory: "Data", autoTouchDirectory: true);
-            optionsBuilder.UseSqlite($"Filename='{fileName}'");
+            var filePath = Path.Combine(FileSystemUtils.GetAppDataDirectoryName(), "TestDb.sqlite");
+
+            optionsBuilder.UseSqlite($"Filename='{filePath}'");
             optionsBuilder.EnableSensitiveDataLogging(true);
             //optionsBuilder.LogTo(_logger.LogEF);
         }

@@ -6,6 +6,7 @@ using Ant0nRocket.Lib.Dodb.Tests.Contexts;
 using Ant0nRocket.Lib.Dodb.Tests.Dto.Payloads;
 using Ant0nRocket.Lib.Dodb.Tests.Dto.Payloads.Mock;
 using Ant0nRocket.Lib.Dodb.Tests.Services;
+using Ant0nRocket.Lib.Helpers;
 using Ant0nRocket.Lib.Logging;
 
 using NUnit.Framework;
@@ -18,7 +19,7 @@ namespace Ant0nRocket.Lib.Dodb.Tests
         [Test]
         public void T001_RegisterGetterAndHandlers()
         {
-            Ant0nRocketLibConfig.IsPortableMode = true;
+            EnvironmentHelper.ForcePortableMode = true;
             BasicLogWritter.LogFileNamePrefix = "DodbGateway.Tests_";
             Logger.LogToBasicLogWritter = true;
 
