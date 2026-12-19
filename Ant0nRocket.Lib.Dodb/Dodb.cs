@@ -568,11 +568,6 @@ namespace Ant0nRocket.Lib.Dodb
 
                 var pushResult = PushDto(dto);
 
-                if (filePath == "C:\\Sources\\EkChuaj\\EkChuaj.Gui.Wpf\\bin\\Debug\\net8.0-windows10.0.19041.0\\Sync\\20251013\\638959479271979333_PldCrUpdateItem_4fd338d7-51e0-4175-b15b-97d9fc5c8c80.json")
-                {
-                    var a = filePath + "a";
-                }
-
                 if (pushResult is GrDtoPushSuccess)
                 {
                     importedDocsCount++;
